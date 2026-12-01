@@ -4,12 +4,21 @@ variable "log_analytics_workspace" {
     name                = string
     resource_group_name = string
     location            = string
+    workspace_id        = string
+    primary_shared_key  = string
   })
   nullable    = false
   description = <<-DOC
   ```
-  Log Analytics workspace that receives the AVD diagnostics, the session host data and the runbook output.
-  The log alert rules query this workspace and are created in its resource group (as in terraform-azurerm-alz-monitoring).
+  Log Analytics Worksapce that all VMs are connected to for monitoring.
+  {
+    id                  = ID of the Log Analytics Workspace.
+    name                = Name of the Log Analytics Workspace.
+    resource_group_name = Resource group name of the Log Analytics Workspace.
+    location            = Location of the Log Analytics Workspace.
+    workspace_id        = Workspace ID of the Log Analytics Workspace.
+    primary_shared_key  = Primary shared key of the Log Analytics Workspace.
+  }
   ```
   DOC
 }

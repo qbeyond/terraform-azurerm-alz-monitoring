@@ -647,27 +647,6 @@ variable "aac_management" {
   DOC
 }
 
-variable "log_analytics_workspace" {
-  type = object({
-    id                  = string
-    name                = string
-    resource_group_name = string
-    location            = string
-  })
-  nullable    = false
-  description = <<-DOC
-  ```
-  Log Analytics Worksapce that all VMs are connected to for monitoring.
-  {
-    id                  = ID of the Log Analytics Workspace.
-    name                = Name of the Log Analytics Workspace.
-    resource_group_name = Resource group name of the Log Analytics Workspace.
-    location            = Location of the
-  }
-  ```
-  DOC
-}
-
 variable "avd_monitoring_config" {
   type = object({
     subscription_id      = string
