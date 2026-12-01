@@ -1,0 +1,42 @@
+// AZ_AVD_SESSIONHOST_DISK_FREE: Free space on the local drives of the session hosts in percent, excluding the temporary drive.
+// Output: team standard variant 2 (_ResourceId + RawData), see plugin ud-monitoring, skill monitoring-azure.
+// Free disk space per drive from the Perf table. The counter must be collected by the DCR avd-session-hosts.
+let host_pools = WVDAgentHealthStatus
+    | where TimeGenerated > ago(1d)
+    | summarize arg_max(TimeGenerated, _ResourceId) by SessionHostName
+    | project SessionHostKey = tolower(SessionHostName), HostPool = tostring(split(_ResourceId, "/")[-1]);
+Perf
+| where ObjectName == "LogicalDisk" and CounterName == "% Free Space"
+| where InstanceName !in (dynamic(["_Total", "D:"]))
+| summarize PercentFree = round(avg(CounterValue), 1) by _ResourceId, Computer, InstanceName
+| extend severity = case(PercentFree <= 5, 1, PercentFree <= 10, 2, -1)
+| where severity > 0
+| extend SessionHostKey = tolower(Computer)
+| join kind=leftouter host_pools on SessionHostKey
+| extend VMResourceGroup = tostring(split(_ResourceId, "/")[4]),
+    affected_object = Computer,
+    affected_entity = InstanceName,
+    value = PercentFree,
+    threshold = iff(severity == 1, 5, 10)
+| extend severity = tostring(severity),
+    threshold = iff(isempty(tostring(threshold)), "n/a", tostring(threshold)),
+    value = iff(isempty(tostring(value)), "n/a", tostring(value)),
+    additional_information = strcat("Drive ", InstanceName, " on ", Computer, " (RG ", VMResourceGroup, ", host pool ", HostPool, ") has ", PercentFree, " % free.")
+// Variant 2 (RawData) of the team standard, see plugin ud-monitoring, skill monitoring-azure. ";" is the delimiter.
+| project _ResourceId,
+    RawData = strcat(
+        "TimeGenerated:", tostring(now()),
+        ";_ResourceId:", _ResourceId,
+        ";severity:", severity,
+        ";affected_object:", replace_string(tostring(affected_object), ";", ","),
+        ";monitor_package:", "AZ_AVD",
+        ";monitor_name:", "AZ_AVD_SESSIONHOST_DISK_FREE",
+        ";monitor_description:", "Free space on the local drives of the session hosts in percent, excluding the temporary drive.",
+        ";script_name:", "n/a",
+        ";script_version:", "n/a",
+        ";threshold:", replace_string(threshold, ";", ","),
+        ";value:", replace_string(value, ";", ","),
+        ";affected_entity:", replace_string(tostring(affected_entity), ";", ","),
+        ";additional_information:", replace_string(additional_information, ";", ","),
+        ";event_rule_reference:", "EPR0013",
+        ";promote_to:", "AZ_SC_ManagedAzure")

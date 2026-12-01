@@ -1,0 +1,46 @@
+// AZ_AVD_SESSIONHOST_HEALTH: A session host fails the AVD health checks but still accepts new sessions.
+// Output: team standard variant 2 (_ResourceId + RawData), see plugin ud-monitoring, skill monitoring-azure.
+// Failed AVD agent health checks on hosts that still accept new sessions (logic as in AMBA). Check this query during the test.
+let MapToDesc = (idx: long) {
+    case(idx == 0, "DomainJoin", idx == 1, "DomainTrust", idx == 2, "FSLogix", idx == 3, "SxSStack",
+        idx == 4, "URLCheck", idx == 5, "GenevaAgent", idx == 6, "DomainReachable", idx == 7, "WebRTCRedirector",
+        idx == 8, "SxSStackEncryption", idx == 9, "IMDSReachable", idx == 10, "MSIXPackageStaging", "InvalidIndex")
+};
+WVDAgentHealthStatus
+| where Status != "Available" and AllowNewSessions == true
+| mv-expand check = parse_json(SessionHostHealthCheckResult)
+| where toint(check.AdditionalFailureDetails.ErrorCode) != 0
+| extend HealthCheckDesc = MapToDesc(tolong(check.HealthCheckName))
+| where HealthCheckDesc != "InvalidIndex"
+| summarize arg_max(TimeGenerated, *) by SessionHostName, HealthCheckDesc
+| extend HostPool = tostring(split(_ResourceId, "/")[-1]),
+    SessionHostRG = tostring(split(SessionHostResourceId, "/")[4]),
+    FailureMessage = tostring(check.AdditionalFailureDetails.Message)
+| extend _ResourceId = iff(isnotempty(SessionHostResourceId), SessionHostResourceId, _ResourceId)
+| extend severity = 1,
+    affected_object = SessionHostName,
+    affected_entity = HealthCheckDesc,
+    value = HealthCheckDesc,
+    threshold = ""
+| extend severity = tostring(severity),
+    threshold = iff(isempty(tostring(threshold)), "n/a", tostring(threshold)),
+    value = iff(isempty(tostring(value)), "n/a", tostring(value)),
+    additional_information = strcat("Session host ", SessionHostName, " (host pool ", HostPool, ", RG ", SessionHostRG, ") failed health check ", HealthCheckDesc, ": ", FailureMessage)
+// Variant 2 (RawData) of the team standard, see plugin ud-monitoring, skill monitoring-azure. ";" is the delimiter.
+| project _ResourceId,
+    RawData = strcat(
+        "TimeGenerated:", tostring(now()),
+        ";_ResourceId:", _ResourceId,
+        ";severity:", severity,
+        ";affected_object:", replace_string(tostring(affected_object), ";", ","),
+        ";monitor_package:", "AZ_AVD",
+        ";monitor_name:", "AZ_AVD_SESSIONHOST_HEALTH",
+        ";monitor_description:", "A session host fails the AVD health checks but still accepts new sessions.",
+        ";script_name:", "n/a",
+        ";script_version:", "n/a",
+        ";threshold:", replace_string(threshold, ";", ","),
+        ";value:", replace_string(value, ";", ","),
+        ";affected_entity:", replace_string(tostring(affected_entity), ";", ","),
+        ";additional_information:", replace_string(additional_information, ";", ","),
+        ";event_rule_reference:", "EPR0012",
+        ";promote_to:", "AZ_SC_ManagedAzure")

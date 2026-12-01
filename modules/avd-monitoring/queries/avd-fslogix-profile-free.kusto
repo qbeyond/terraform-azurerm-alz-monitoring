@@ -1,0 +1,41 @@
+// AZ_AVD_FSLOGIX_PROFILE_FREE: The profile container of a user is almost full (FSLogix events 34 below 5 % and 33 below 2 % free).
+// Output: team standard variant 2 (_ResourceId + RawData), see plugin ud-monitoring, skill monitoring-azure.
+// FSLogix event(s) 33, 34 from Microsoft-FSLogix-Apps/Admin. Events must be collected by the DCR avd-session-hosts.
+let host_pools = WVDAgentHealthStatus
+    | where TimeGenerated > ago(1d)
+    | summarize arg_max(TimeGenerated, _ResourceId) by SessionHostName
+    | project SessionHostKey = tolower(SessionHostName), HostPool = tostring(split(_ResourceId, "/")[-1]);
+Event
+| where EventLog == "Microsoft-FSLogix-Apps/Admin" and EventID in (33, 34)
+| summarize event_count = count(), arg_max(TimeGenerated, RenderedDescription) by _ResourceId, Computer, EventID
+| where event_count >= 1
+| extend severity = iff(EventID == 33, 1, 2)
+| extend SessionHostKey = tolower(Computer)
+| join kind=leftouter host_pools on SessionHostKey
+| extend VMResourceGroup = tostring(split(_ResourceId, "/")[4]),
+    affected_object = Computer,
+    affected_entity = strcat("Event ", EventID),
+    value = event_count,
+    threshold = 1
+| extend severity = tostring(severity),
+    threshold = iff(isempty(tostring(threshold)), "n/a", tostring(threshold)),
+    value = iff(isempty(tostring(value)), "n/a", tostring(value)),
+    additional_information = strcat("Computer ", Computer, " (RG ", VMResourceGroup, ", host pool ", HostPool, "), event ", EventID, ": ", RenderedDescription)
+// Variant 2 (RawData) of the team standard, see plugin ud-monitoring, skill monitoring-azure. ";" is the delimiter.
+| project _ResourceId,
+    RawData = strcat(
+        "TimeGenerated:", tostring(now()),
+        ";_ResourceId:", _ResourceId,
+        ";severity:", severity,
+        ";affected_object:", replace_string(tostring(affected_object), ";", ","),
+        ";monitor_package:", "AZ_AVD",
+        ";monitor_name:", "AZ_AVD_FSLOGIX_PROFILE_FREE",
+        ";monitor_description:", "The profile container of a user is almost full (FSLogix events 34 below 5 % and 33 below 2 % free).",
+        ";script_name:", "n/a",
+        ";script_version:", "n/a",
+        ";threshold:", replace_string(threshold, ";", ","),
+        ";value:", replace_string(value, ";", ","),
+        ";affected_entity:", replace_string(tostring(affected_entity), ";", ","),
+        ";additional_information:", replace_string(additional_information, ";", ","),
+        ";event_rule_reference:", "EPR0014",
+        ";promote_to:", "AZ_SC_ManagedAzure")

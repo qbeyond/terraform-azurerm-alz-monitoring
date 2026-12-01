@@ -1,0 +1,51 @@
+// AZ_AVD_HOSTPOOL_LOAD: Share of occupied sessions per host pool, from runbook UdAvdHostPoolLogData.
+// Output: team standard variant 2 (_ResourceId + RawData), see plugin ud-monitoring, skill monitoring-azure.
+// Load per host pool. Reads the output of runbook UdAvdHostPoolLogData (record type HostPool).
+AzureDiagnostics
+| where Category == "JobStreams" and StreamType_s == "Output" and RunbookName_s == "UdAvdHostPoolLogData"
+| extend p = split(ResultDescription, "|")
+| extend RecordType = tostring(p[0]), ResourceId = tostring(p[1]), HostPoolName = tostring(p[2])
+| extend ResourceGroup = iff(RecordType == "HostPool", tostring(p[3]), ""),
+    HostPoolType = iff(RecordType == "HostPool", tostring(p[4]), ""),
+    MaxSessionLimit = iff(RecordType == "HostPool", toint(p[5]), int(null)),
+    NumberHosts = iff(RecordType == "HostPool", toint(p[6]), int(null)),
+    SessionsTotal = iff(RecordType == "HostPool", toint(p[7]), int(null)),
+    SessionsActive = iff(RecordType == "HostPool", toint(p[8]), int(null)),
+    SessionsDisconnected = iff(RecordType == "HostPool", toint(p[9]), int(null)),
+    SessionsAvailable = iff(RecordType == "HostPool", toint(p[10]), int(null)),
+    LoadPercent = iff(RecordType == "HostPool", toint(p[11]), int(null)),
+    PersonalSessionHost = iff(RecordType == "PersonalHost", tostring(p[3]), ""),
+    PersonalSessionHostResourceId = iff(RecordType == "PersonalHost", tostring(p[4]), ""),
+    PersonalAssignedUser = iff(RecordType == "PersonalHost", tostring(p[5]), ""),
+    PersonalHostStatus = iff(RecordType == "PersonalHost", tostring(p[6]), "")
+| where RecordType == "HostPool"
+| summarize arg_max(TimeGenerated, *) by ResourceId
+| extend severity = case(LoadPercent >= 95, 1, LoadPercent >= 85, 2, -1)
+| where severity > 0
+| extend _ResourceId = ResourceId,
+    affected_object = HostPoolName,
+    affected_entity = "Sessions",
+    value = LoadPercent,
+    threshold = iff(severity == 1, 95, 85)
+| extend severity = tostring(severity),
+    threshold = iff(isempty(tostring(threshold)), "n/a", tostring(threshold)),
+    value = iff(isempty(tostring(value)), "n/a", tostring(value)),
+    additional_information = strcat("Host pool ", HostPoolName, " load ", LoadPercent, " %. Sessions total ", SessionsTotal, ", active ", SessionsActive, ", disconnected ", SessionsDisconnected, ", available ", SessionsAvailable, ".")
+// Variant 2 (RawData) of the team standard, see plugin ud-monitoring, skill monitoring-azure. ";" is the delimiter.
+| project _ResourceId,
+    RawData = strcat(
+        "TimeGenerated:", tostring(now()),
+        ";_ResourceId:", _ResourceId,
+        ";severity:", severity,
+        ";affected_object:", replace_string(tostring(affected_object), ";", ","),
+        ";monitor_package:", "AZ_AVD",
+        ";monitor_name:", "AZ_AVD_HOSTPOOL_LOAD",
+        ";monitor_description:", "Share of occupied sessions per host pool, from runbook UdAvdHostPoolLogData.",
+        ";script_name:", "n/a",
+        ";script_version:", "n/a",
+        ";threshold:", replace_string(threshold, ";", ","),
+        ";value:", replace_string(value, ";", ","),
+        ";affected_entity:", replace_string(tostring(affected_entity), ";", ","),
+        ";additional_information:", replace_string(additional_information, ";", ","),
+        ";event_rule_reference:", "EPR0012",
+        ";promote_to:", "AZ_SC_ManagedAzure")

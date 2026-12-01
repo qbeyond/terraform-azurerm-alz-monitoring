@@ -1,0 +1,43 @@
+// AZ_AVD_STORAGE_SHARE_FREE: Free space of the FSLogix profile share in percent, from runbook UdAvdStorageLogData.
+// Output: team standard variant 2 (_ResourceId + RawData), see plugin ud-monitoring, skill monitoring-azure.
+// Free space per profile share. Reads the output of runbook UdAvdStorageLogData (see runbooks/ of this package).
+AzureDiagnostics
+| where Category == "JobStreams" and StreamType_s == "Output" and RunbookName_s == "UdAvdStorageLogData"
+| extend p = split(ResultDescription, "|")
+| extend ResourceId = tostring(p[0]),
+    StorageAccount = tostring(p[1]),
+    Share = tostring(p[2]),
+    QuotaGB = todouble(p[3]),
+    UsedGB = todouble(p[4]),
+    PercentFree = todouble(p[5]),
+    ShareResourceId = tostring(p[6])
+| summarize arg_max(TimeGenerated, *) by ResourceId, Share
+| extend severity = case(PercentFree <= 5, 1, PercentFree <= 15, 2, -1)
+| where severity > 0
+| extend _ResourceId = ResourceId,
+    affected_object = StorageAccount,
+    affected_entity = Share,
+    value = PercentFree,
+    threshold = iff(severity == 1, 5, 15)
+| extend severity = tostring(severity),
+    threshold = iff(isempty(tostring(threshold)), "n/a", tostring(threshold)),
+    value = iff(isempty(tostring(value)), "n/a", tostring(value)),
+    additional_information = strcat(PercentFree, " % free on share ", Share, " of storage account ", StorageAccount, " (", UsedGB, " of ", QuotaGB, " GB used). Share ID: ", ShareResourceId)
+// Variant 2 (RawData) of the team standard, see plugin ud-monitoring, skill monitoring-azure. ";" is the delimiter.
+| project _ResourceId,
+    RawData = strcat(
+        "TimeGenerated:", tostring(now()),
+        ";_ResourceId:", _ResourceId,
+        ";severity:", severity,
+        ";affected_object:", replace_string(tostring(affected_object), ";", ","),
+        ";monitor_package:", "AZ_AVD",
+        ";monitor_name:", "AZ_AVD_STORAGE_SHARE_FREE",
+        ";monitor_description:", "Free space of the FSLogix profile share in percent, from runbook UdAvdStorageLogData.",
+        ";script_name:", "n/a",
+        ";script_version:", "n/a",
+        ";threshold:", replace_string(threshold, ";", ","),
+        ";value:", replace_string(value, ";", ","),
+        ";affected_entity:", replace_string(tostring(affected_entity), ";", ","),
+        ";additional_information:", replace_string(additional_information, ";", ","),
+        ";event_rule_reference:", "EPR0015",
+        ";promote_to:", "AZ_SC_ManagedAzure")

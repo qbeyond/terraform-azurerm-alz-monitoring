@@ -115,11 +115,11 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "this" {
     for_each = try(each.value.identity, null) != null ? [each.value.identity] : []
     content {
       type         = identity.value.type
-      identity_ids = lower(identity.value.type) == "userassigned" ? try(identity.value.identity_ids, []) :   null
+      identity_ids = lower(identity.value.type) == "userassigned" ? try(identity.value.identity_ids, []) : null
     }
   }
 
-  target_resource_types = lookup(each.value, "target_resource_types",[
+  target_resource_types = lookup(each.value, "target_resource_types", [
     "microsoft.compute/virtualmachines",
     "microsoft.hybridcompute/machines",
     "microsoft.compute/virtualmachinescalesets"
@@ -181,4 +181,50 @@ resource "azurerm_role_assignment" "this" {
   scope                = "/providers/Microsoft.Management/managementGroups/${var.management_group_id}"
   role_definition_name = "Reader"
   principal_id         = azurerm_user_assigned_identity.this.principal_id
+}
+
+#------------------------------------------ Dalli Implementation -----------------------------------
+# Example call for the QBY AVD pilot. Copy this block into the root module of the target repository, next to the
+# existing module call of terraform-azurerm-alz-monitoring, and replace the <...> values.
+
+module "avd_monitoring" {
+  source = "./avd-monitoring"
+
+  # Same workspace object as for the alz-monitoring module. Only id, name, resource_group_name and location are used.
+  log_analytics_workspace = {
+    id                  = var.log_analytics_workspace.id
+    name                = var.log_analytics_workspace.name
+    resource_group_name = var.log_analytics_workspace.resource_group_name
+    location            = var.log_analytics_workspace.location
+  }
+
+  # Created by the alz-monitoring module in the workspace resource group. Open point: which of the two forwarders
+  # is the right target for the pilot (see README).
+  action_group_names = avd_monitoring_config.action_groups
+
+  # Pilot: deploy everything disabled first, check in the portal, then set to true.
+  alerts_enabled = false
+
+  packages = {
+    host_pool    = true
+    fslogix      = true
+    session_host = true
+    storage      = true
+  }
+  optional_rules = []
+
+  host_pool_subscription_id       = avd_monitoring_config.subscription_id
+  host_pool_resource_group_names  = avd_monitoring_config.resource_group_names
+  session_host_resource_group_ids = avd_monitoring_config.resource_group_ids
+  storage_account_ids             = avd_monitoring_config.storage_account_ids
+
+  automation_account = {
+    id                  = var.aac_management.id
+    name                = var.aac_management.name
+    resource_group_name = var.aac_management.resource_group_name
+  }
+
+  data_collection = {
+    enabled = false # true when the FSLogix events and the disk counter are not collected yet
+  }
 }

@@ -36,7 +36,7 @@ variable "additional_queries" {
     severity                  = optional(number)
     skip_query_validation     = optional(bool)
     target_resource_types     = optional(list(string))
-    include_failing_periods   = optional(object({
+    include_failing_periods = optional(object({
       minimum_failing_periods_to_trigger_alert = number
       number_of_evaluation_periods             = number
     }))
@@ -50,8 +50,8 @@ variable "additional_queries" {
   validation {
     condition = alltrue([
       for key, val in var.additional_queries :
-        contains(keys(local.default_queries), key) ||
-        try(val.query_path, null) != null
+      contains(keys(local.default_queries), key) ||
+      try(val.query_path, null) != null
     ])
     error_message = "Custom alert rules must include query_path."
   }
@@ -626,4 +626,55 @@ variable "management_group_id" {
   description = "ALZ Management group ID"
   type        = string
   default     = "alz"
+}
+
+variable "aac_management" {
+  type = object({
+    id                  = string
+    name                = string
+    resource_group_name = string
+  })
+  nullable    = false
+  description = <<-DOC
+  ```
+  Automation Account for monitoring.
+  {
+    id                  = ID of the Automation Account.
+    name                = Name of the Automation Account.
+    resource_group_name = Resource group name of the Automation Account.
+  }
+  ```
+  DOC
+}
+
+variable "log_analytics_workspace" {
+  type = object({
+    id                  = string
+    name                = string
+    resource_group_name = string
+    location            = string
+  })
+  nullable    = false
+  description = <<-DOC
+  ```
+  Log Analytics Worksapce that all VMs are connected to for monitoring.
+  {
+    id                  = ID of the Log Analytics Workspace.
+    name                = Name of the Log Analytics Workspace.
+    resource_group_name = Resource group name of the Log Analytics Workspace.
+    location            = Location of the
+  }
+  ```
+  DOC
+}
+
+variable "avd_monitoring_config" {
+  type = object({
+    subscription_id      = string
+    resource_group_names = list(string)
+    resource_group_ids   = list(string)
+    storage_account_ids  = list(string)
+    action_groups        = list(string)
+  })
+  nullable = false
 }

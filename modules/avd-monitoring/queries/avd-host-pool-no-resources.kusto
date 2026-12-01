@@ -1,0 +1,39 @@
+// AZ_AVD_HOSTPOOL_NORESOURCES: A user wanted to connect but no healthy session host was available.
+// Output: team standard variant 2 (_ResourceId + RawData), see plugin ud-monitoring, skill monitoring-azure.
+// Connections rejected with ConnectionFailedNoHealthyRdshAvailable, per host pool and user.
+WVDConnections
+| summarize arg_max(TimeGenerated, UserName, SessionHostName, _ResourceId) by CorrelationId
+| join kind=inner (
+    WVDErrors
+    | where CodeSymbolic == "ConnectionFailedNoHealthyRdshAvailable"
+    | distinct CorrelationId
+  ) on CorrelationId
+| summarize error_count = count(), session_hosts = make_set_if(SessionHostName, isnotempty(SessionHostName), 10) by _ResourceId, UserName
+| where error_count >= 1
+| extend severity = 1,
+    affected_object = tostring(split(_ResourceId, "/")[-1]),
+    affected_entity = UserName,
+    value = error_count,
+    threshold = 1
+| extend severity = tostring(severity),
+    threshold = iff(isempty(tostring(threshold)), "n/a", tostring(threshold)),
+    value = iff(isempty(tostring(value)), "n/a", tostring(value)),
+    additional_information = strcat(value, " connection(s) of ", UserName, " to host pool ", affected_object, " failed: no healthy session host available. Session hosts: ", strcat_array(session_hosts, ", "), ".")
+// Variant 2 (RawData) of the team standard, see plugin ud-monitoring, skill monitoring-azure. ";" is the delimiter.
+| project _ResourceId,
+    RawData = strcat(
+        "TimeGenerated:", tostring(now()),
+        ";_ResourceId:", _ResourceId,
+        ";severity:", severity,
+        ";affected_object:", replace_string(tostring(affected_object), ";", ","),
+        ";monitor_package:", "AZ_AVD",
+        ";monitor_name:", "AZ_AVD_HOSTPOOL_NORESOURCES",
+        ";monitor_description:", "A user wanted to connect but no healthy session host was available.",
+        ";script_name:", "n/a",
+        ";script_version:", "n/a",
+        ";threshold:", replace_string(threshold, ";", ","),
+        ";value:", replace_string(value, ";", ","),
+        ";affected_entity:", replace_string(tostring(affected_entity), ";", ","),
+        ";additional_information:", replace_string(additional_information, ";", ","),
+        ";event_rule_reference:", "EPR0012",
+        ";promote_to:", "AZ_SC_ManagedAzure")
