@@ -129,7 +129,7 @@ variable "automation_account" {
 
 variable "create_job_streams_diagnostic_setting" {
   type        = bool
-  default     = true
+  default     = false
   description = "Create the diagnostic setting that sends the runbook output (JobStreams) of the automation account to the workspace. Disable when one already exists."
 }
 
