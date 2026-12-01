@@ -200,7 +200,7 @@ module "avd_monitoring" {
 
   # Created by the alz-monitoring module in the workspace resource group. Open point: which of the two forwarders
   # is the right target for the pilot (see README).
-  action_group_names = avd_monitoring_config.action_groups
+  action_group_names = var.avd_monitoring_config.action_groups
 
   # Pilot: deploy everything disabled first, check in the portal, then set to true.
   alerts_enabled = false
@@ -213,10 +213,10 @@ module "avd_monitoring" {
   }
   optional_rules = []
 
-  host_pool_subscription_id       = avd_monitoring_config.subscription_id
-  host_pool_resource_group_names  = avd_monitoring_config.resource_group_names
-  session_host_resource_group_ids = avd_monitoring_config.resource_group_ids
-  storage_account_ids             = avd_monitoring_config.storage_account_ids
+  host_pool_subscription_id       = var.avd_monitoring_config.subscription_id
+  host_pool_resource_group_names  = var.avd_monitoring_config.resource_group_names
+  session_host_resource_group_ids = var.avd_monitoring_config.resource_group_ids
+  storage_account_ids             = var.avd_monitoring_config.storage_account_ids
 
   automation_account = {
     id                  = var.aac_management.id
