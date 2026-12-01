@@ -188,7 +188,7 @@ resource "azurerm_role_assignment" "this" {
 # existing module call of terraform-azurerm-alz-monitoring, and replace the <...> values.
 
 module "avd_monitoring" {
-  source = "./avd-monitoring"
+  source = "./modules/avd-monitoring"
 
   # Same workspace object as for the alz-monitoring module. Only id, name, resource_group_name and location are used.
   /* log_analytics_workspace = {
