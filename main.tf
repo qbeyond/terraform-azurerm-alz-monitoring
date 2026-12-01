@@ -207,6 +207,8 @@ module "avd_monitoring" {
   # Pilot: deploy everything disabled first, check in the portal, then set to true.
   alerts_enabled = false
 
+  create_job_streams_diagnostic_setting = false
+
   packages = {
     host_pool    = true
     fslogix      = true
