@@ -191,12 +191,14 @@ module "avd_monitoring" {
   source = "./avd-monitoring"
 
   # Same workspace object as for the alz-monitoring module. Only id, name, resource_group_name and location are used.
-  log_analytics_workspace = {
+  /* log_analytics_workspace = {
     id                  = var.log_analytics_workspace.id
     name                = var.log_analytics_workspace.name
     resource_group_name = var.log_analytics_workspace.resource_group_name
     location            = var.log_analytics_workspace.location
-  }
+  } */
+
+  log_analytics_workspace = var.log_analytics_workspace
 
   # Created by the alz-monitoring module in the workspace resource group. Open point: which of the two forwarders
   # is the right target for the pilot (see README).
