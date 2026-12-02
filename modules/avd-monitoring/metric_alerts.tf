@@ -69,11 +69,8 @@ resource "azurerm_monitor_metric_alert" "this" {
       # Custom properties of the alert (team standard, variant 3). All values are strings.
       webhook_properties = {
         monitor_package        = each.value.rule.monitor_package
-        severity               = tostring(local.severity_by_level[each.value.level])
         monitor_name           = each.value.rule.monitor_name
         monitor_description    = each.value.rule.description
-        threshold              = tostring(each.value.threshold)
-        value                  = "n/a"
         affected_entity        = each.value.rule.affected_entity
         additional_information = each.value.rule.additional_information
         event_rule_reference   = each.value.rule.event_rule_reference

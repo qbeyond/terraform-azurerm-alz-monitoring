@@ -205,7 +205,7 @@ module "avd_monitoring" {
   action_group_names = var.avd_monitoring_config.action_groups
 
   # Pilot: deploy everything disabled first, check in the portal, then set to true.
-  alerts_enabled = false
+  alerts_enabled = true
 
   packages = {
     host_pool    = true
