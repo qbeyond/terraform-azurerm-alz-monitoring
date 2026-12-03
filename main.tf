@@ -229,4 +229,6 @@ module "avd_monitoring" {
   data_collection = {
     enabled = true # true when the FSLogix events and the disk counter are not collected yet
   }
+
+  tags = var.tags
 }
